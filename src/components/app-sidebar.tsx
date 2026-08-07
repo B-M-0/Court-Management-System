@@ -1,8 +1,9 @@
 import {
-    Home,
     Settings,
     User,
-    LayoutDashboard
+    LayoutDashboard,
+    IdCard,
+    Backpack
 } from "lucide-react"
 import {
     Sidebar,
@@ -19,6 +20,8 @@ import {
 const items = [
     { title: "Court Management", url: "#", icon: LayoutDashboard },
     { title: "Player Management", url: "#", icon: User },
+    { title: "Membership", url: "#", icon: IdCard },
+    { title: "Equipment Loans", url: "#", icon: Backpack },
     { title: "Settings", url: "#", icon: Settings },
 ]
 

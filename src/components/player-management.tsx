@@ -6,9 +6,13 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 
 export type Player = {
-  user_id: string
+  user_id: number
+  username: string
   name: string
   skill_level: string
+  wins?: number
+  total_sessions?: number
+  is_guest?: boolean
 }
 
 export function PlayerManagement() {
@@ -20,6 +24,7 @@ export function PlayerManagement() {
   const [username, setUsername] = useState("")
   const [name, setName] = useState("")
   const [level, setLevel] = useState("Beginner")
+  const [isGuest, setIsGuest] = useState(false)
 
   useEffect(() => {
     fetchPlayers()
@@ -32,10 +37,13 @@ export function PlayerManagement() {
       .select("*")
       .order("name", { ascending: true })
 
+    const localGuestsStr = sessionStorage.getItem("norris_guest_players")
+    const localGuests = localGuestsStr ? JSON.parse(localGuestsStr) : []
+
     if (error) {
       setErrorMsg(error.message)
     } else {
-      setPlayers(data || [])
+      setPlayers([...(data || []), ...localGuests])
     }
     setLoading(false)
   }
@@ -44,9 +52,43 @@ export function PlayerManagement() {
     e.preventDefault()
     setErrorMsg("")
 
+    if (isGuest) {
+      const guestId = Date.now()
+      const newGuest: Player = {
+        user_id: guestId,
+        username: "Guest",
+        name: name + " (Guest)",
+        skill_level: level,
+        is_guest: true,
+        wins: 0,
+        total_sessions: 0,
+      }
+      const localGuestsStr = sessionStorage.getItem("norris_guest_players")
+      const localGuests = localGuestsStr ? JSON.parse(localGuestsStr) : []
+      localGuests.push(newGuest)
+      sessionStorage.setItem("norris_guest_players", JSON.stringify(localGuests))
+      
+      setPlayers([...players, newGuest])
+      setName("")
+      setLevel("Beginner")
+      return
+    }
+
+    // Since the database identity property hasn't fully applied yet, we'll quickly restore the manual generation fallback
+    let nextId = 1
+    const { data: maxData } = await supabase
+      .from("players")
+      .select("user_id")
+      .order("user_id", { ascending: false })
+      .limit(1)
+
+    if (maxData && maxData.length > 0) {
+      nextId = maxData[0].user_id + 1
+    }
+
     const { data, error } = await supabase
       .from("players")
-      .insert([{ user_id: username, name: name, skill_level: level }])
+      .insert([{ user_id: nextId, username: username, name: name, skill_level: level }])
       .select()
 
     if (error) {
@@ -59,7 +101,19 @@ export function PlayerManagement() {
     }
   }
 
-  async function handleDeletePlayer(id: string) {
+  async function handleDeletePlayer(id: number) {
+    const playerToDelete = players.find((p) => p.user_id === id)
+    
+    if (playerToDelete?.is_guest) {
+      const localGuestsStr = sessionStorage.getItem("norris_guest_players")
+      let localGuests = localGuestsStr ? JSON.parse(localGuestsStr) : []
+      localGuests = localGuests.filter((g: Player) => g.user_id !== id)
+      sessionStorage.setItem("norris_guest_players", JSON.stringify(localGuests))
+      
+      setPlayers(players.filter((p) => p.user_id !== id))
+      return
+    }
+
     const { error } = await supabase.from("players").delete().eq("user_id", id)
 
     if (error) {
@@ -90,16 +144,29 @@ export function PlayerManagement() {
               <CardDescription>Fill out details to register a new player.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="username">University Username</Label>
-                <Input
-                  id="username"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. jdoe123"
+              <div className="flex items-center gap-2 pb-2">
+                <input
+                  type="checkbox"
+                  id="is-guest"
+                  className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary"
+                  checked={isGuest}
+                  onChange={(e) => setIsGuest(e.target.checked)}
                 />
+                <Label htmlFor="is-guest" className="font-medium cursor-pointer">Register as Guest (Local Only)</Label>
               </div>
+
+              {!isGuest && (
+                <div className="space-y-2">
+                  <Label htmlFor="username">University Username</Label>
+                  <Input
+                    id="username"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. jdoe123"
+                  />
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
                 <Input
@@ -149,19 +216,23 @@ export function PlayerManagement() {
                       <th className="p-3 font-medium text-muted-foreground border-b">Uni Username</th>
                       <th className="p-3 font-medium text-muted-foreground border-b">Name</th>
                       <th className="p-3 font-medium text-muted-foreground border-b">Skill Level</th>
+                      <th className="p-3 font-medium text-muted-foreground border-b">Wins</th>
+                      <th className="p-3 font-medium text-muted-foreground border-b">Total Sessions</th>
                       <th className="p-3 font-medium text-muted-foreground border-b text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {players.map((player) => (
                       <tr key={player.user_id} className="border-b transition-colors hover:bg-muted/50 last:border-0">
-                        <td className="p-3 align-middle font-mono text-xs text-muted-foreground">{player.user_id}</td>
+                        <td className="p-3 align-middle font-mono text-xs text-muted-foreground">{player.username}</td>
                         <td className="p-3 align-middle font-medium">{player.name}</td>
                         <td className="p-3 align-middle">
                           <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold bg-primary/10 text-primary">
                             {player.skill_level}
                           </span>
                         </td>
+                        <td className="p-3 align-middle font-semibold text-foreground">{player.wins || 0}</td>
+                        <td className="p-3 align-middle text-muted-foreground">{player.total_sessions || 0}</td>
                         <td className="p-3 align-middle text-right">
                           <Button
                             variant="destructive"
