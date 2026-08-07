@@ -26,6 +26,7 @@ export function PlayerManagement() {
   const [level, setLevel] = useState("Beginner")
   const [isGuest, setIsGuest] = useState(false)
 
+  const [session, setSession] = useState("")
   useEffect(() => {
     fetchPlayers()
   }, [])
@@ -200,9 +201,25 @@ export function PlayerManagement() {
         </Card>
 
         <Card className="md:col-span-2">
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-1">
             <CardTitle>Player Roster</CardTitle>
-          </CardHeader>
+          
+          <div className="md:col-span-2">
+                <Label htmlFor="session">Session</Label>
+                <select
+                  id="session"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                  value={session}
+                  onChange={(e) => setLevel(e.target.value)}
+                >
+                  <option value="s1">Beginner</option>
+                  <option value="s2">Rec</option>
+                  <option value="s">Dev</option>
+                  <option value="Squad">Squad</option>
+                  <option value="Harry Jones">Harry Jones</option>
+                </select>
+              </div>
+              </CardHeader>
           <CardContent>
             {loading ? (
               <p className="text-sm text-muted-foreground">Loading players...</p>
