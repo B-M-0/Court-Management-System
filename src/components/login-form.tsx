@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 
 export function LoginForm() {
-  const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState("")
@@ -15,16 +15,28 @@ export function LoginForm() {
     e.preventDefault()
     setLoading(true)
     setErrorMsg("")
+    
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+    const { data, error } = await supabase.functions.invoke('user-name-login', {
+      body: { username, password },
     })
+    //const { error } = await supabase.auth.signInWithPassword({
+      //email,
+      //password,
+    //})
 
     if (error) {
-      setErrorMsg(error.message)
+      return setErrorMsg(error.message)
     }
+    
+    const { error: setSessionError } = await supabase.auth.setSession({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    })
 
+    if (setSessionError) {
+      return setErrorMsg(error.message)
+    }
     setLoading(false)
   }
 
@@ -43,14 +55,14 @@ export function LoginForm() {
               <div className="text-sm font-medium text-destructive">{errorMsg}</div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="username">Email</Label>
               <Input
-                id="email"
-                type="email"
+                id="username"
+                type="username"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="user@example.com"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Username"
               />
             </div>
             <div className="space-y-2">
